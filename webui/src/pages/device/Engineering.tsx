@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Field, Kv, PageCard, Panel, SectionHeader, TwoCol } from '@/ui/widgets';
 import { Toggle, SimControls } from '@/modules/cellular/DeviceControls';
 import { ScanResults } from '@/modules/cellular/ScanResults';
+import { EventCapture } from '@/modules/cellular/EventCapture';
 import { TAG_COLOR } from '@/ui/tokens';
 import { ubus } from '@/services/deviceUbus';
 import {
@@ -21,6 +22,7 @@ type Confirmation = { title: string; description: string; command?: string; labe
 const Engineering: React.FC = () => {
   const [query] = useSearchParams();
   const scanSection = useRef<HTMLElement>(null);
+  const captureSection = useRef<HTMLElement>(null);
   const loadingInfo = useRef(false);
   const [info, setInfo] = useState<EngineeringInfo | null>(null);
   const [sim, setSim] = useState<SimStatus | null>(null);
@@ -84,7 +86,8 @@ const Engineering: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    if (query.get('to') === 'scan' && scanSection.current) scanSection.current.scrollIntoView({ block: 'start' });
+    const target = { scan: scanSection, capture: captureSection }[query.get('to') || ''];
+    target?.current?.scrollIntoView({ block: 'start' });
   }, [query, info?.ok]);
 
   const activeScan = scanActive(scan?.state);
@@ -365,6 +368,11 @@ const Engineering: React.FC = () => {
           </>}
           {scan?.state === 'complete' && !scan.cells?.length && <p className="hint-line">扫描完成，基带未返回小区。</p>}
         </PageCard>
+      </section>
+
+      <section ref={captureSection} className="page-section engineering-capture">
+        <SectionHeader title="网络事件抓取" desc="记录驻网、RRC、服务小区、接入拒绝和 MAC 吞吐，用于排查掉线、切换和拨号失败" />
+        <EventCapture />
       </section>
 
       <Modal width="min(440px, calc(100vw - 36px))" title={confirm?.title} visible={!!confirm} okText={confirm?.label} cancelText="返回"

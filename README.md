@@ -63,6 +63,7 @@ npm run build -- --mode dlink
 - **接入策略**可分别设置 SA / NSA 许可、漫游限制与开机自动拨号。
 - **Wi-Fi 功率档**沿用 MT7990 原厂百分比档，分别保存 2.4 GHz 与 5 GHz 的 `txpower`。主 AP 启用、广播名称、客户端隔离及 WMM 同样按频段保存。页面不重载无线；下次正常重载后应用。“驱动报告功率”来自设备信息页，不等于配置百分比或实测 EIRP。开启应用前保留有线/独立管理路径。
 - **在线扫小区**需明确开始，支持按制式与范围扫描、取消；只有基带返回终态才显示已结束。取消可能有部分结果，可带入频点/PCI，仍需在锁小区页主动提交。扫描期间同一把基带锁保护短信与射频命令，现有蜂窝连接可能波动。
+- **网络事件抓取**按 30 秒、2 分钟或 5 分钟订阅基带通知（QuecOpen SYSLOG 开发指导 2.4 节）：驻网变化、RRC 连接状态、服务小区、接入拒绝（EMM/5GMM/ESM 原因码、尝试次数与 PLMN）、信号，以及 NR/LTE 每秒的 MAC 层吞吐、BLER 与调度计数。开始、每 5 秒和结束时读取 RACH、RRC 建链、切换与 SCG 失败计数，按本轮增量显示；基带忙时跳过该次读取，不等锁。只读，记录只保存在路由器内存，开始新一轮会替换上一轮，可导出 JSON。拨号诊断卡有入口，LuCI 诊断页读同一份记录。
 - **锁小区**：选一个小区，可锁定它的制式、频点和 PCI；选择「只锁频点」则允许在同一频点的不同小区间切换。在辅载波卡片点「设为主小区」只会打开确认框，不会强制基站分配辅载波。
 - **立即重新驻留**：配套后端支持时默认勾选；这会短暂重启射频并中断蜂窝数据。要保留连接，请取消勾选，让规则等到下次重选。重选后页面用实际主载波核对目标，不把「写入成功」当作「已经驻留」。旧后端仍可按频点和 PCI 锁定，但不提供只锁频点或立即重选。
 - **小区白名单**：选择多个完整的频点和 PCI 后提交。基带没有白名单读取接口；页面分开显示本次设备启动以来的最近提交记录和实际主小区是否在名单内。
@@ -127,4 +128,4 @@ Go 版本要求见 `backend/webvoice/gateway/go.mod`（1.26）。`out/cellular/`
 
 蜂窝管理包附带的 MIT 文本在 `backend/cellular/root/usr/share/licenses/luci-app-dlink-cellular/LICENSE`。前端保留了 MT5700M/Semi 项目来源；其依赖见 `webui/package-lock.json`，Go 依赖见 `go.mod` 和 `go.sum`。本快照没有为前端或整包新增开源许可证，蜂窝子包的 MIT 声明不代表厂商 SDK 或整个工程的授权。
 
-工程工具的验证入口见 `tests/engineering-*.sh` 和 `webui/tests/engineering-browser.cjs`，使用隔离的 OpenWrt、厂商 API 测试替身和合成数据，不需要连接路由器。其中 `engineering-sse-openwrt.sh` 用真实 rpcd/uhttpd 检查鉴权和流式响应；`engineering-scan-native.sh` 用测试回调验证扫描终态。交叉构建、浏览器验证和实机操作分别验收。
+工程工具的验证入口见 `tests/engineering-*.sh` 和 `webui/tests/engineering-browser.cjs`，使用隔离的 OpenWrt、厂商 API 测试替身和合成数据，不需要连接路由器。其中 `engineering-sse-openwrt.sh` 用真实 rpcd/uhttpd 检查鉴权和流式响应；`engineering-scan-native.sh` 用测试回调验证扫描终态；`trace-native.sh`（需 `RIL_INC`）用测试回调验证事件抓取的通道、吞吐采样与计数增量。交叉构建、浏览器验证和实机操作分别验收。

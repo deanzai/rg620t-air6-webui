@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Space, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { IconClock, IconGlobeStroke, IconLink, IconRefresh } from '@douyinfe/semi-icons';
 import { Kv, Metric, PageCard, TwoCol } from '@/ui/widgets';
@@ -275,6 +276,7 @@ const Dial: React.FC = () => {
             }),
           ]} /> : null}
           {diagIssue ? <p className="engineering-note">{diagIssue}</p> : !checks && <p className="engineering-note">按需读取，不会重拨或改动配置。</p>}
+          <p className="engineering-note">偶发掉线或拨号失败，可在「工程工具」<Link to="/engineering?to=capture" className="engineering-link">抓取网络事件</Link>，记录拒绝原因和 RRC 变化。</p>
         </PageCard>
       </TwoCol>
 

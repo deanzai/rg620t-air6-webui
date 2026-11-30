@@ -31,6 +31,31 @@ const secondary = { ...carrier, primary:false, arfcn:636666, pci:0, band:78 };
 let modemTemp = '+QTEMP:"","0.0","0"\r\n+QTEMP:"SOC_On_Die","71.8","0"\r\n+QTEMP:"PA_Group1_NTC","63.2","0"\r\n+QTEMP:"RFIC_NTC","-128.0","0"\r\nOK';
 let thermal = [{ sensor: 'soc', milli_c: 53400 }, { sensor: 'wmac', milli_c: 61500 }];
 let wifiCase='driver';
+// Synthetic event capture: a finished earlier run, then a new run whose first status still returns that file.
+const counterSet = (base) => Object.fromEntries(['lte_rach','nr_rach','lte_rrc','nr_rrc','lte_ho','nr_ho','nr_scg']
+  .map((k, i) => [k, { attempt: String(base + i * 10), failure: String(i === 1 ? base / 100 : 0), lost: '0' }]));
+const previousCapture = { started: 1000, ended: 1030, seconds: 30, total: 1, dropped: 0, channels: { registration: true },
+  events: [{ at: 1000, type: 'baseline', rat: 'LTE', state: 2, plmn: '46001', cause: 0 }] };
+const freshCapture = () => {
+  const t0 = Math.floor(Date.now() / 1000) - 20;
+  const series = Array.from({ length: 20 }, (_, i) => ({ at: t0 + i, rat: 'NR', dl: (200 + (i % 7) * 60) * 1e6, ul: (20 + (i % 5) * 9) * 1e6,
+    dl_bler: 2 + (i % 4) * 3, ul_bler: i === 3 ? null : 1 + (i % 3), dl_grant: 900 + i, ul_grant: 300 + i }))
+    .concat(Array.from({ length: 6 }, (_, i) => ({ at: t0 + i, rat: 'LTE', dl: 40e6 + i * 5e6, ul: 6e6, dl_bler: 5, ul_bler: 2, dl_grant: 500, ul_grant: 120 })));
+  return { started: t0, ended: 0, seconds: 120, total: 7, dropped: 0,
+    channels: { registration: true, signal: true, cell: true, rrc: true, reject: true, throughput: true },
+    counters: { start: counterSet(1000), now: { ...counterSet(1000), nr_rach: { attempt: '1017', failure: '13', lost: '0' }, nr_ho: { attempt: '1052', failure: '0', lost: '0' } }, at: t0 + 15 },
+    series,
+    events: [
+      { at: t0, type: 'baseline', rat: '5G SA', state: 2, plmn: '46001', cause: 0 },
+      { at: t0 + 2, type: 'rrc', mode: 1, state: 8, access: 5, core: 1 },
+      { at: t0 + 3, type: 'signal', rat: 'NR', rsrp: -100, level: 3 },
+      { at: t0 + 4, type: 'cell', rat: 'NR', pci: 229, arfcn: 633984, cell: '12988719120' },
+      { at: t0 + 6, type: 'reject', rat_code: 11, service: 0, attach: 0, esm: 0, proc: 3, result: 1, auth: 0, mm: 15, update: 0, mm_tries: 2, attach_tries: 0, update_tries: 0, plmn: '46001' },
+      { at: t0 + 8, type: 'registration', rat: '5G SA', state: 4, plmn: '46001', cause: 9 },
+      { at: t0 + 9, type: 'rrc', mode: 0, state: 255, access: 5, core: 1 },
+    ] };
+};
+let captureRun = { running: false, capture: previousCapture }, staleReads = 0;
 const calls = [], streams = new Set();
 const dist = path.resolve(__dirname, '../dist');
 const contentType = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html' };
@@ -122,6 +147,11 @@ const server = http.createServer(async (req, res) => {
           break;
         case 'scan_start': scanState = 'running'; result = { ok: true, state: 'queued', cells: [] }; break;
         case 'scan_stop': scanState = 'cancelled'; result = { ok: true, state: 'stopping', cells: [] }; break;
+        case 'capture_status':
+          if (captureRun.running && staleReads > 0 && --staleReads === 0) captureRun.capture = freshCapture();
+          result = { ok: true, ...captureRun }; break;
+        case 'capture_start': captureRun = { running: true, capture: previousCapture }; staleReads = 2; break;
+        case 'capture_stop': captureRun = { running: false, capture: { ...captureRun.capture, ended: captureRun.capture.started + 25 } }; break;
       }
     } else if (object === 'system' && method === 'info' && sdkTest) {
       result={uptime:60,load:[0,0,0],memory:{total:100*1024*1024,free:20*1024*1024,...(availableBytes==null?{}:{available:availableBytes})}};
@@ -575,6 +605,48 @@ const server = http.createServer(async (req, res) => {
     await visible('2 / 13');
     assert.equal(count('wan_redial'), 0);
     await capture('dial-diagnostics.png');
+
+    await page.getByRole('link', { name: '抓取网络事件' }).click();
+    const events = page.locator('.engineering-capture');
+    await events.getByText('已结束', { exact: true }).waitFor();
+    await events.getByRole('button', { name: '开始抓取' }).click();
+    await events.getByText('正在启动采集进程…').waitFor();
+    assert.deepEqual(calls.filter((x) => x.method === 'capture_start').at(-1).params, { seconds: 120, confirm: true });
+    assert.equal(await events.getByText('PLMN 46001', { exact: false }).count(), 0, 'the previous run is not shown as the new one');
+    await events.getByText('NR · PCI 229 · ARFCN 633984 · CI 12988719120').waitFor({ timeout: 8000 });
+    await events.getByText('连接态 · NR 连接态 · NR · 5GC（5G 核心网）').waitFor();
+    await events.getByText('5G 移动性 #15 跟踪区内无合适小区 · 5G 注册已试 2 次 · PLMN 46001 · NAS 流程 3 · 结果 1').waitFor();
+    await events.getByText('5G SA · 注册被拒 · PLMN 46001 · 拒绝：位置区内无合适小区').waitFor();
+    await events.getByText(/已采集 2\d \/ 120 秒/).waitFor();
+    assert.equal(await events.getByText('NR · RSRP -100 dBm').count(), 0, 'signal notices are hidden by default');
+    await events.getByRole('switch', { name: '显示信号通知' }).click();
+    await events.getByText('NR · RSRP -100 dBm').waitFor();
+    const counterTable = events.locator('.page-card').filter({ hasText: '接入与切换计数' });
+    await counterTable.getByText('+7', { exact: true }).waitFor();
+    await counterTable.getByText('+2', { exact: true }).waitFor();
+    assert.equal(await counterTable.locator('.semi-tag').filter({ hasText: '+3' }).count(), 1, 'new NR RACH failures are flagged');
+    await events.getByText('NR 下行 峰值 / 平均').waitFor();
+    assert.equal(await events.locator('.sparkline').count(), 4);
+    await capture('capture-desktop.png');
+    if (process.env.ENGINEERING_ARTIFACTS) await events.screenshot({ path: path.join(process.env.ENGINEERING_ARTIFACTS, 'capture-section.png') });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await verifyNoOverflow();
+    }
+    if (process.env.ENGINEERING_ARTIFACTS) {
+      await events.screenshot({ path: path.join(process.env.ENGINEERING_ARTIFACTS, 'capture-mobile.png') });
+      await events.locator('.page-card').filter({ hasText: '事件时间线' }).screenshot({ path: path.join(process.env.ENGINEERING_ARTIFACTS, 'capture-timeline-mobile.png') });
+    }
+    await page.setViewportSize({ width: 1360, height: 960 });
+    await events.getByRole('button', { name: '停止', exact: true }).click();
+    await events.getByText('已结束', { exact: true }).waitFor();
+    const download = page.waitForEvent('download');
+    await events.getByRole('button', { name: '导出 JSON' }).click();
+    const saved = await download;
+    assert.match(saved.suggestedFilename(), /^rg620t-events-.*\.json$/);
+    const exported = JSON.parse(fs.readFileSync(await saved.path(), 'utf8'));
+    assert.equal(exported.events.length, 7);
+    assert.equal(exported.series.length, 26);
 
     online = false;
     for (const stream of streams) stream.end();

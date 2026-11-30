@@ -8,7 +8,7 @@ const query=rpcMethod('diag'), readChecks=rpcMethod('diag_checks'), status=rpcMe
 	stop=rpcMethod('capture_stop'), redial=rpcMethod('wan_redial',['confirm']);
 const summary=rpcMethod('summary');
 const readWan=rpc.declare({object:'network.interface.wan',method:'status',expect:{'':{}}});
-const lookup={baseline:'采集起点',registration:'驻网变化',signal:'信号通知',cell:'服务小区',rrc:'RRC 状态',reject:'接入拒绝'};
+const lookup={baseline:'采集起点',registration:'驻网变化',signal:'信号通知',cell:'服务小区',rrc:'RRC 状态',reject:'接入拒绝',throughput:'MAC 吞吐'};
 const kinds={lte_rach:'LTE 随机接入',nr_rach:'NR 随机接入',lte_rrc:'LTE RRC 建链',nr_rrc:'NR RRC 建链',
 	lte_ho:'LTE 切换',nr_ho:'NR 切换',nr_scg:'NR 辅小区组'};
 const names={busy:'基带正忙，稍后再读。',timeout:'诊断请求超时。',capture_active:'已有一轮采集在运行。',
@@ -35,7 +35,8 @@ function detail(e) {
 	case 'signal': return e.rat+' · RSRP '+fmt(e.rsrp,' dBm');
 	case 'cell': return [e.rat,'PCI '+e.pci,e.arfcn?'ARFCN '+e.arfcn:'',e.cell!=='0'?'Cell '+e.cell:''].filter(Boolean).join(' · ');
 	case 'rrc': return validRrc(e.mode)+' · 状态 '+e.state+' · 接入 '+e.access+' · 核心网 '+e.core;
-	case 'reject': return ['制式 '+e.rat_code,'服务 '+e.service,'附着 '+e.attach,'ESM '+e.esm,'NAS 流程 '+e.proc,'结果 '+e.result].join(' · ');
+	case 'reject': return ['制式 '+e.rat_code,'服务 '+e.service,'附着 '+e.attach,'ESM '+e.esm,e.mm?'5GMM '+e.mm:'',
+		e.update?'注册更新 '+e.update:'',e.auth?'鉴权 '+e.auth:'',e.plmn?'PLMN '+e.plmn:'','NAS 流程 '+e.proc,'结果 '+e.result].filter(Boolean).join(' · ');
 	default: return '未分类';
 	}
 }
