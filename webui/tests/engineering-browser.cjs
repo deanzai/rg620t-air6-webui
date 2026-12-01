@@ -49,7 +49,7 @@ const freshCapture = () => {
       { at: t0, type: 'baseline', rat: '5G SA', state: 2, plmn: '46001', cause: 0 },
       { at: t0 + 2, type: 'rrc', mode: 1, state: 8, access: 5, core: 1 },
       { at: t0 + 3, type: 'signal', rat: 'NR', rsrp: -100, level: 3 },
-      { at: t0 + 4, type: 'cell', rat: 'NR', pci: 229, arfcn: 633984, cell: '12988719120' },
+      { at: t0 + 4, type: 'cell', rat: 'NR', pci: 229, arfcn: 633984, cell: '1234567890' },
       { at: t0 + 6, type: 'reject', rat_code: 11, service: 0, attach: 0, esm: 0, proc: 3, result: 1, auth: 0, mm: 15, update: 0, mm_tries: 2, attach_tries: 0, update_tries: 0, plmn: '46001' },
       { at: t0 + 8, type: 'registration', rat: '5G SA', state: 4, plmn: '46001', cause: 9 },
       { at: t0 + 9, type: 'rrc', mode: 0, state: 255, access: 5, core: 1 },
@@ -613,7 +613,7 @@ const server = http.createServer(async (req, res) => {
     await events.getByText('正在启动采集进程…').waitFor();
     assert.deepEqual(calls.filter((x) => x.method === 'capture_start').at(-1).params, { seconds: 120, confirm: true });
     assert.equal(await events.getByText('PLMN 46001', { exact: false }).count(), 0, 'the previous run is not shown as the new one');
-    await events.getByText('NR · PCI 229 · ARFCN 633984 · CI 12988719120').waitFor({ timeout: 8000 });
+    await events.getByText('NR · PCI 229 · ARFCN 633984 · CI 1234567890').waitFor({ timeout: 8000 });
     await events.getByText('连接态 · NR 连接态 · NR · 5GC（5G 核心网）').waitFor();
     await events.getByText('5G 移动性 #15 跟踪区内无合适小区 · 5G 注册已试 2 次 · PLMN 46001 · NAS 流程 3 · 结果 1').waitFor();
     await events.getByText('5G SA · 注册被拒 · PLMN 46001 · 拒绝：位置区内无合适小区').waitFor();

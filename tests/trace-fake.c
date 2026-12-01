@@ -27,7 +27,7 @@ static void *modem(void *arg)
     cells.serving_rat = QL_NW_RADIO_TECH_NR5G;
     cells.nr_info_valid = 1;
     cells.nr_info_len = 1;
-    cells.nr_info[0] = (ql_nw_nr_info_t){.cid = 12988719120ULL, .pci = 229, .nr_arfcn = 633984};
+    cells.nr_info[0] = (ql_nw_nr_info_t){.cid = 1234567890ULL, .pci = 229, .nr_arfcn = 633984};
     cell_cb(&cells);
     ql_nw_enwrejac_info_t reject = {.rat = 11, .service_rej_cause = 9, .nas_proc = 3, .proc_result = 1,
                                     .mm_lu_rej_cause = 15, .mm_lu_attempt_counter = 2, .plmn_id = "46001\"x"};
